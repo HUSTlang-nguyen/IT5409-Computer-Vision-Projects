@@ -59,12 +59,22 @@ def split_component(component: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     if len(kept) < 2:
         return component, np.empty((0, 2))
 
-    # Assign every foreground pixel to the closest retained core.
-    distances = np.stack([
-        cv.distanceTransform(np.uint8(core_labels != label), cv.DIST_L2, cv.DIST_MASK_PRECISE)
-        for label in kept
-    ])
-    split_labels = np.where(component, distances.argmin(axis=0) + 1, 0)
+    # No pixel can be assigned beyond the maximum distance to any nearest core.
+    retained = np.uint8(~np.isin(core_labels, kept))
+    nearest = cv.distanceTransform(retained, cv.DIST_L2, cv.DIST_MASK_PRECISE)
+    margin = int(np.ceil(nearest[component != 0].max()))
+    height, width = component.shape
+    best_distance = np.full(component.shape, np.inf, dtype=np.float32)
+    split_labels = np.zeros(component.shape, dtype=np.int32)
+    for index, label in enumerate(kept, 1):
+        x, y, w, h, _ = stats[label]
+        region = np.s_[max(0, y - margin):min(height, y + h + margin),
+                       max(0, x - margin):min(width, x + w + margin)]
+        other_pixels = np.uint8(core_labels[region] != label)
+        distance = cv.distanceTransform(other_pixels, cv.DIST_L2, cv.DIST_MASK_PRECISE)
+        closer = (component[region] != 0) & (distance < best_distance[region])
+        np.copyto(best_distance[region], distance, where=closer)
+        np.copyto(split_labels[region], index, where=closer)
     return split_labels, centers[kept]
 
 
@@ -102,7 +112,8 @@ def detect(gray: np.ndarray) -> Detection:
             if len(core_centers):
                 instances = split_labels
                 points = core_centers + (x, y)
-        labels[region] += np.where(instances, instances + len(centers), 0)
+        instance_labels = np.add(instances, len(centers), dtype=labels.dtype)
+        labels[region] += np.where(instances, instance_labels, 0)
         centers.extend(points)
 
     return Detection(gray, denoised, corrected, contrast, binary, labels,

@@ -41,3 +41,36 @@ Sai số tuyệt đối trung bình là 0,5 hạt/ảnh. Ba ảnh trả về đ�
 ![Sáu bước trên ảnh sinus](results/sinus.png)
 
 Đường viền xanh là vùng ghép được, vàng là vùng thừa, dấu hồng là vị trí sót. Xem thêm [ảnh gốc](results/original.png), [ảnh muối tiêu](results/salt_pepper.png), [ảnh tối](results/dark.png) và [bảng kết quả](results/counts.csv).
+
+## Đánh giá phụ trên GinJinn2 Seeds
+
+[GinJinn2 Seeds v1](https://data.bgbm.org/dataset/gfbio/0035/1) gồm 285 ảnh hiển vi và nhãn hộp bao COCO cho hai chi hạt. Dữ liệu có giấy phép CC0. Gói tải khoảng 755 MiB. Chạy các lệnh sau từ `Topic_1` sau khi cài phụ thuộc ở trên. ZIP và ảnh giải nén nằm trong thư mục tạm bên ngoài repo.
+
+```powershell
+$ginjinnZip = Join-Path $env:TEMP 'gfbio0035.zip'
+$ginjinnData = Join-Path $env:TEMP 'ginjinn2-seeds-v1'
+curl.exe --fail --location --output $ginjinnZip 'https://data.bgbm.org/dataset/gfbio/0035/gfbio0035.zip'
+Expand-Archive -LiteralPath $ginjinnZip -DestinationPath $ginjinnData
+python evaluate_ginjinn2.py $ginjinnData
+```
+
+Nếu đã giải nén, chỉ cần chạy lệnh cuối và truyền đường dẫn chứa `annotations.json` và `images/`.
+
+Số hạt tham chiếu của mỗi ảnh là số hộp không thuộc nhóm `iscrowd` của hai chi hạt trong tệp nhãn. Ảnh có nhãn được sắp theo số hạt, rồi theo mã ảnh khi bằng nhau. Chia danh sách thành ba phần gần bằng nhau và chọn 8 ảnh mỗi phần với seed 1202 trước khi chạy bộ đếm. [CSV kết quả](results/ginjinn2_counts.csv) lưu mã ảnh, tên tệp, số tham chiếu, số dự đoán và sai số tuyệt đối.
+
+Ảnh GinJinn2 được chạy ở độ phân giải gốc **2464 × 2056 px** với cấu hình OpenCV của bài đếm gạo. Trên 24 ảnh, số tham chiếu nằm trong khoảng **8–52 hạt/ảnh** còn số dự đoán là **2.880–3.961**. Bộ đếm đếm thừa trên cả 24 ảnh.
+
+| Nhóm ảnh theo số hạt | Số ảnh | Sai số tuyệt đối trung bình |
+|---|---:|---:|
+| Thấp | 8 | 3.705,38 |
+| Trung bình | 8 | 3.634,50 |
+| Cao | 8 | 3.699,75 |
+| Toàn bộ | 24 | **3.679,88 hạt/ảnh** |
+
+Ảnh **236** có 18 hộp hạt nhưng bộ đếm trả 3.961 vùng. Ảnh **207** có 8 hộp hạt và trả 2.880 vùng. Kiểm tra vị trí các vùng cho thấy nhiều điểm đếm nằm rải trên nền sáng có kết cấu. Hạt thật trong các ca này thường tối hơn nền, còn chuỗi xử lý được xây dựng để tách hạt sáng trên ảnh gạo 461 × 461 px. Kết quả đo cho thấy cấu hình hiện tại đếm quá nhiều vùng khi chuyển sang tập ảnh hiển vi này.
+
+Hai sửa lỗi trong bộ đếm giữ ID nhãn vượt 255 và giới hạn vùng tính khoảng cách quanh các lõi để tránh cấp phát bộ nhớ theo số lõi. Bốn ảnh của cô vẫn cho số đếm **100, 100, 98, 100** và các tệp kết quả chính tái tạo giống bản đã lưu.
+
+```powershell
+python -m unittest test_evaluate_ginjinn2 -v
+```
