@@ -1,0 +1,5 @@
+variant,file,reference,count,unsplit,otsu_threshold,matched,extra,missed
+original,1_wIXlvBeAFtNVgJd49VObgQ.png,100,100,98,127,99,1,1
+salt_pepper,1_wIXlvBeAFtNVgJd49VObgQ.png_Salt_Pepper_Noise1.png,100,100,98,127,99,1,1
+dark,1_zd6ypc20QAIFMzrbCmJRMg.png,100,98,98,123,98,0,2
+sinus,1_wIXlvBeAFtNVgJd49VObgQ_sinus.png,100,100,97,127,99,1,1
