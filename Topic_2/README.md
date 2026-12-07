@@ -6,7 +6,7 @@ COCO 2017 validation cung cấp ảnh cảnh thực và nhãn theo từng vật 
 
 ## Cách chạy
 
-Chạy từ thư mục `Topic_2`. Lần đầu chương trình tải trọng số, chú thích COCO và các ảnh cần dùng. Các tệp tải về được lưu trong `data/`.
+Chạy từ thư mục `Topic_2`. Thư mục `data/` có 480 ảnh trong `val2017/` và chú thích gốc trong `instances_val2017.json`. Bản chú thích giữ thông tin nguồn và giấy phép của từng ảnh. Lần chạy đầu tải trọng số DINOv2 vào `data/`.
 
 ```powershell
 python -m pip install -r requirements.txt
