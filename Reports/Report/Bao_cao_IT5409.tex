@@ -1,0 +1,312 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage{fontspec}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\IfFontExistsTF{TeX Gyre Termes}{\setmainfont{TeX Gyre Termes}}{\setmainfont{Tinos}}}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage[left=2.25cm,right=2.05cm,top=1.8cm,bottom=1.8cm]{geometry}
+\usepackage[table]{xcolor}
+\usepackage{array,tabularx}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[unicode,hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\usepackage{url}
+\input{../thong-tin-nhom (1).tex}
+\renewcommand{\ReportSupervisor}{Tiến sĩ Nguyễn Thị Oanh}
+\hypersetup{pdftitle={Báo cáo thực hành Thị giác máy tính},pdfsubject={IT5409 -- Bài 1.2 và Bài 2.8}}
+\graphicspath{{../../Topic_1/results/}{../../Topic_2/results/dinov2-base/}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\setlength{\emergencystretch}{2em}
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.19}
+\arrayrulecolor{black!18}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\AtBeginDocument{\fontsize{11.5}{14}\selectfont}
+\setlength{\headheight}{16pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small THỊ GIÁC MÁY TÍNH}
+\fancyhead[R]{\small IT5409 -- Báo cáo thực hành}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\contentsname}{MỤC LỤC}
+\renewcommand{\refname}{TÀI LIỆU THAM KHẢO}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+\DeclareMathOperator{\normL}{norm_2}
+
+\begin{document}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\begin{tikzpicture}[remember picture,overlay]
+\draw[line width=1.6pt] ([xshift=2.0cm,yshift=-2.0cm]current page.north west) rectangle ([xshift=-1.8cm,yshift=2.0cm]current page.south east);
+\draw[line width=0.5pt] ([xshift=2.15cm,yshift=-2.15cm]current page.north west) rectangle ([xshift=-1.95cm,yshift=2.15cm]current page.south east);
+\end{tikzpicture}\par
+\centering
+\vspace*{0.6cm}
+{\large ĐẠI HỌC BÁCH KHOA HÀ NỘI\par}
+{\large\bfseries TRƯỜNG CÔNG NGHỆ THÔNG TIN VÀ TRUYỀN THÔNG\par}
+\vspace{1.0cm}
+\includegraphics[width=2.6cm]{logoBK.png}\par
+\vspace{1.4cm}
+{\LARGE\bfseries BÁO CÁO THỰC HÀNH\par}
+\vspace{0.4cm}
+{\large HỌC PHẦN THỊ GIÁC MÁY TÍNH (IT5409)\par}
+\vspace{1.25cm}
+{\Large\bfseries Bài 1.2. Tiền xử lý ảnh và đếm hạt gạo\par}
+\vspace{0.35cm}
+{\Large\bfseries Bài 2.8. Truy vấn ảnh nhiều vật thể\par}
+\vspace{1.25cm}
+{\large Giảng viên hướng dẫn\\[3pt] \textbf{\ReportSupervisor}\par}
+\vspace{0.55cm}
+{\large Nhóm thực hiện\par}
+\vspace{0.2cm}
+{\large
+\begin{tabular}{|l|l|}
+\hline
+\rowcolor{black!8}\textbf{Họ và tên} & \textbf{Mã số học viên}\\ \hline
+\ReportMembers
+\end{tabular}\par}
+\vfill
+{\large \ReportDate\par}
+\vspace*{0.8cm}
+\end{titlepage}
+
+\hypersetup{pageanchor=true}
+\setcounter{page}{1}
+\tableofcontents
+\vspace{1cm}
+\begin{center}\textbf{DANH MỤC TỪ VIẾT TẮT}\end{center}
+\begin{tabularx}{\linewidth}{|l|Y|Y|}
+\hline
+\rowcolor{black!8}\textbf{Viết tắt} & \textbf{Thuật ngữ tiếng Anh} & \textbf{Ý nghĩa tiếng Việt}\\ \hline
+CBIR & Content-Based Image Retrieval & Truy vấn ảnh dựa trên nội dung\\ \hline
+FFT & Fast Fourier Transform & Biến đổi Fourier nhanh\\ \hline
+IoU & Intersection over Union & Tỷ số phần giao trên phần hợp\\ \hline
+MAE & Mean Absolute Error & Sai số tuyệt đối trung bình\\ \hline
+mAP & Mean Average Precision & Trung bình AP trên các truy vấn\\ \hline
+nDCG & Normalized Discounted Cumulative Gain & Điểm liên quan tích lũy, có chiết khấu và chuẩn hóa\\ \hline
+ViT & Vision Transformer & Mô hình Transformer cho ảnh\\ \hline
+CLS & Classification token & Token đại diện toàn ảnh\\ \hline
+\end{tabularx}
+
+\vspace{0.5cm}
+\textbf{Tóm tắt.} Bài 1.2 xây dựng một quy trình tiền xử lý dùng chung cho ảnh đơn hoặc thư mục ảnh, rồi kiểm tra đầu ra bằng phân đoạn và đếm hạt gạo. Với bốn ảnh của đề, số đếm là 100, 100, 98 và 100. Trên ba ca tổng hợp có sọc, IoU của Otsu tăng từ 8,08--8,73\% lên 76,62--99,55\%. Bài 2.8 triển khai hệ thống truy vấn ảnh--ảnh với kho 384 ảnh và 96 truy vấn từ COCO 2017 validation. DINOv2-Base bỏ các patch có tâm trong phần đệm khi lấy trung bình đạt Precision@5 là 47,92\% trên 96 truy vấn và 48,33\% trên 48 truy vấn giữ lại, cao nhất trong các cấu hình so sánh tại Bảng~\ref{tab:compare}.
+
+\clearpage
+\section{Bài 1.2 — Tiền xử lý ảnh và đếm hạt gạo}
+\subsection{Yêu cầu và dữ liệu}
+Đề bài yêu cầu dùng OpenCV để trả về số hạt gạo trên mỗi ảnh, kể cả khi ảnh có nhiễu. Bộ dữ liệu gồm một ảnh gốc và ba biến thể muối tiêu, thiếu sáng và sọc sinus, cùng kích thước $461\times461$ px và cùng bố cục. Ba biến thể đại diện cho ba vấn đề chất lượng ảnh. Quy trình áp dụng cùng các bước và quy tắc tham số cho mọi ảnh trong bộ.
+
+Chương trình tách hai giai đoạn. \texttt{preprocess.py} đọc một ảnh hoặc toàn bộ ảnh hợp lệ trong thư mục, xuất PNG xám 8 bit ở kích thước đầu vào. \texttt{count\_rice.py} lấy ảnh đã tăng tương phản để phân đoạn, tách hạt dính và đếm. Cực tính sáng hoặc tối được chọn một lần cho bộ ảnh. Quyết định xử lý sọc dựa vào phổ của chính ảnh.
+
+\begin{center}
+\begin{tikzpicture}[node distance=5mm,part/.style={draw=black!35,fill=black!4,rounded corners=1pt,align=center,text width=3.42cm,minimum height=1cm},>={Latex[length=2mm]}]
+\node[part] (input) {Ảnh xám\\và cực tính};
+\node[part,right=of input] (median) {Lọc trung vị\\$3\times3$};
+\node[part,right=of median] (fft) {Phát hiện và trừ\\sọc bằng FFT 2D};
+\node[part,right=of fft] (local) {Bù nền và\\chuẩn hóa cục bộ};
+\draw[->] (input)--(median);
+\draw[->] (median)--(fft);
+\draw[->] (fft)--(local);
+\end{tikzpicture}
+\end{center}
+
+\subsection{Quy trình tiền xử lý}
+\textbf{Chuẩn hóa và lọc nhiễu xung.} Chuyển ảnh sang xám, đảo mức xám nếu vật thể tối hơn nền. Ảnh lớn được giảm cạnh dài về tối đa 768 px trong khi xử lý. Lọc trung vị $3\times3$ thay mỗi pixel bằng trung vị lân cận để loại các điểm đen hoặc trắng cô lập trước khi ước lượng phổ.
+
+\textbf{Phát hiện nhiễu tuần hoàn.} Trừ trung vị, nhân cửa sổ Hann hai chiều rồi tính FFT. Tìm đỉnh mạnh nhất trong dải 4--40 chu kỳ trên cạnh ngắn. Chỉ hiệu chỉnh khi biên độ ước lượng đạt ít nhất 3 mức xám và đỉnh cao gấp ít nhất 6 lần phân vị 98 của phổ trong dải. Hai tọa độ tần số $(f_x,f_y)$ quyết định hướng và chu kỳ. Tại $\phi=2\pi(f_xx+f_yy)$, khớp $a\cos\phi+b\sin\phi$ đồng thời với mặt phẳng nền, hạ trọng số điểm ngoại lệ. Chương trình chỉ trừ thành phần sin/cos, giữ xu hướng nền cho bước tiếp theo.
+
+\textbf{Bù nền và chuẩn hóa cục bộ.} Với $I$ là ảnh đã hiệu chỉnh, phép mở mức xám bằng phần tử elip ước lượng nền $B$. Phần dư $R=\max(I-B,0)$ làm nổi các vùng sáng hơn nền. Lấy $q$ là phân vị 70 của $R$, và $L$ là cực đại cục bộ đã làm trơn Gaussian. Đầu ra được lượng tử hóa thành 8 bit sau phép biến đổi
+\[
+ E=255\,\operatorname{clip}_{[0,1]}\!\left(\frac{R-q}{\max(L-q,4)}\right).
+\]
+Trên ảnh cạnh ngắn 461 px, kích thước elip mở nền là 29 px, elip lấy cực đại là 25 px và $\sigma=12{,}5$ px. Kích thước thay đổi theo cạnh ngắn của ảnh làm việc. Sàn mẫu số giảm khuếch đại trong vùng gần như phẳng. Ảnh cuối được đưa về kích thước ban đầu.
+
+\clearpage
+\subsection{Lựa chọn phương pháp và đánh đổi}
+\begin{tabularx}{\linewidth}{|>{\raggedright\arraybackslash}p{3.0cm}|Y|Y|}
+\hline
+\rowcolor{black!8}\textbf{Phương pháp} & \textbf{Lý do chọn và ưu điểm} & \textbf{Nhược điểm và điều kiện áp dụng}\\ \hline
+Ảnh xám & Hạt và nền khác nhau chủ yếu về độ sáng. Một kênh giảm chi phí và đủ cho phép ngưỡng. Giữ RGB sẽ hữu ích hơn nếu màu là tín hiệu phân biệt chính. & Mất thông tin màu. Nội suy khi giảm ảnh có thể làm mờ chi tiết nhỏ.\\ \hline
+Trung vị $3\times3$ & Trung bình hoặc Gaussian có thể lan giá trị nhiễu muối tiêu sang lân cận. Trung vị loại điểm cực trị cô lập và giữ biên rõ hơn trong tình huống này. & Có thể xóa cấu trúc rất mảnh. Hiệu quả giảm khi nhiễu xung dày hoặc nhiễu chủ yếu là Gaussian.\\ \hline
+FFT 2D và khớp sinus & Ước lượng nền theo cột giả định một hướng sọc. Bộ lọc notch cố định cần biết trước tần số. Phổ 2D tìm cả hướng và tần số từ dữ liệu, còn ngưỡng đỉnh giúp tránh trừ thành phần yếu. & Chỉ xử lý một thành phần tuần hoàn trội gần ổn định trên toàn ảnh. Họa tiết thật tuần hoàn có thể bị suy giảm nếu rơi vào dải xét.\\ \hline
+Mở mức xám hai chiều & Làm trơn tuyến tính có thể kéo giá trị sáng của hạt vào ước lượng nền. Phép mở gạt các vùng sáng nhỏ hơn phần tử cấu trúc khỏi ảnh ước lượng nền, giảm quầng quanh hạt. & Vật thể sáng rộng có thể bị coi là nền. Nền kết cấu mạnh để lại các vùng dư dễ lẫn với hạt.\\ \hline
+Chuẩn hóa theo lân cận & Kéo giãn toàn ảnh hoặc cân bằng histogram toàn cục dùng một ánh xạ. Chuẩn hóa cục bộ bù vùng sáng tối khác nhau. Trừ phân vị nền và chặn hệ số khuếch đại giúp hạn chế nâng nhiễu so với tăng tương phản trực tiếp. & Phân vị 70 phụ thuộc tỷ lệ tiền cảnh. Phép chuẩn hóa vẫn có thể làm nổi nhiễu nền hoặc làm yếu hạt mờ cạnh hạt sáng.\\ \hline
+\end{tabularx}
+
+\vspace{0.3cm}
+\subsection{Phân đoạn và đếm trên ảnh đã xử lý}
+Otsu \cite{otsu} chọn ngưỡng theo phân bố mức xám của từng ảnh, phù hợp hơn một ngưỡng cố định khi mức sáng còn biến thiên. Nếu hai phân bố chồng lấn mạnh, một ngưỡng toàn cục vẫn có thể bỏ sót hạt. Sau ngưỡng, phép mở nhị phân elip $3\times3$ bỏ nhiễu nhỏ. Kết nối 8 lân cận gom các pixel thành vùng. Ngưỡng diện tích là 115 px$^2$ ở trong ảnh và 30 px$^2$ cho vùng chạm biên. Cạnh dài của hộp bao phải từ 7 px trở lên.
+
+Với vùng trên 740 px$^2$, phép co bằng elip $9\times9$ tìm các lõi có diện tích ít nhất 16 px$^2$. Nếu có nhiều lõi, mỗi pixel của vùng được gán về lõi gần nhất. Cách này tách được các hạt nối bằng chỗ tiếp xúc hẹp. Hạt chồng sâu có thể không tách thành lõi riêng, còn nhiễu hoặc hình dạng bất thường có thể làm phát sinh nhiều lõi.
+
+\textbf{Đầu ra sử dụng lại.} PNG xám và các ảnh trung gian có thể dùng để khảo sát phổ, đặt ngưỡng hoặc thử bộ phân đoạn khác. Khi đổi miền ảnh, kích thước vật thể, cực tính, nền và thông tin màu quyết định mức phù hợp của quy trình. Các ngưỡng diện tích theo pixel thuộc bộ đếm hạt của Bài 1.2.
+
+\clearpage
+\subsection{Kết quả và khả năng chuyển miền}
+Mốc kiểm tra gồm 100 vị trí ước lượng từ các vùng dương có diện tích ít nhất 20 px$^2$ trên ảnh tối. Ghép một-một các tâm trong bán kính 12 px để phân biệt đếm đúng với trường hợp số đếm trùng nhưng có cả hạt thừa và hạt sót. Trên bốn ảnh cùng bố cục, MAE là 0,50 hạt/ảnh và F1 theo vị trí gộp là 99,0\%.
+
+\begin{center}
+\begin{tabular}{|l|r|r|r|r|r|}
+\hline
+\rowcolor{black!8}\textbf{Ảnh} & \textbf{Otsu} & \textbf{Số đếm} & \textbf{Ghép đúng} & \textbf{Thừa} & \textbf{Sót}\\ \hline
+Gốc & 115 & 100 & 99 & 1 & 1\\ \hline
+Muối tiêu & 113 & 100 & 99 & 1 & 1\\ \hline
+Thiếu sáng & 123 & 98 & 98 & 0 & 2\\ \hline
+Sinus & 109 & 100 & 99 & 1 & 1\\ \hline
+\end{tabular}
+\end{center}
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=.63\linewidth]{sinus.png}
+\caption{Các bước xử lý ảnh nhiễu sinus. Hai ô cuối thể hiện kết quả phân đoạn và đếm.}
+\end{figure}
+
+Trên bốn bố cục tổng hợp độc lập, mỗi ảnh có 30 hạt và mặt nạ thật. IoU đo giao trên hợp của mặt nạ Otsu với mặt nạ thật. Phép so sánh dùng cùng một hàm Otsu trước và sau tiền xử lý.
+
+\begin{center}
+\begin{tabular}{|l|r|r|c|}
+\hline
+\rowcolor{black!8}\textbf{Ca} & \textbf{IoU trực tiếp} & \textbf{IoU sau xử lý} & \textbf{Ghép đúng}\\ \hline
+Sạch & 100,00\% & 99,61\% & 30/30\\ \hline
+Sọc ngang & 8,08\% & 99,55\% & 30/30\\ \hline
+Sọc chéo, nhiễu hỗn hợp & 8,73\% & 80,96\% & 30/30\\ \hline
+Sọc chéo ngược, nhiễu hỗn hợp & 8,56\% & 76,62\% & 30/30\\ \hline
+\end{tabular}
+\end{center}
+
+Trên 24 ảnh hiển vi GinJinn2 Seeds v1 \cite{ginjinn}, lấy 8 ảnh từ mỗi nhóm số lượng với seed 1202, toàn chuỗi cho MAE 410,42 với cực tính tối và 591,92 với cực tính sáng. Với cực tính tối, hệ thống dự đoán 259--744 hạt so với 8--52 hộp tham chiếu mỗi ảnh. Kết quả bác bỏ việc dùng nguyên bộ đếm cho miền này. Vì đánh giá dùng số lượng từ hộp bao thay vì mặt nạ pixel, phép thử này đo toàn chuỗi từ đầu vào đến số đếm.
+
+\clearpage
+\section{Bài 2.8 — Truy vấn ảnh nhiều vật thể}
+\subsection{Bài toán và xây dựng dữ liệu}
+Hệ thống nhận một ảnh và trả về $K$ ảnh kho theo độ tương đồng trực quan, với $K\in\{1,5,10\}$. Ảnh COCO \cite{coco} cung cấp cảnh tự nhiên cùng nhãn theo từng vật thể, phù hợp để đánh giá mức trùng của cả tổ hợp loại vật thể. Ví dụ, truy vấn người và ván lướt sóng cần truy được cảnh có cả hai loại.
+
+Từ 5.000 ảnh COCO 2017 validation, bỏ chú thích \texttt{iscrowd}, giữ ảnh có ít nhất hai loại đối tượng, sắp xếp theo ID rồi xáo trộn bằng seed 28. Kho lấy 384 ảnh đầu. Từ phần còn lại, lấy 96 ảnh truy vấn, mỗi ảnh có ít nhất hai ảnh liên quan trong kho. Kho và truy vấn rời nhau theo ID. Thiết kế này đo khả năng xếp hạng khi kho có câu trả lời.
+
+Gọi $A_q$ là tập nhãn của ảnh truy vấn và $A_g$ là tập nhãn của ảnh kho. Độ chồng lấn là
+\[
+J(q,g)=\frac{|A_q\cap A_g|}{|A_q\cup A_g|}.
+\]
+Ảnh kho được tính đúng khi $|A_q\cap A_g|\geq2$ và $J(q,g)\geq0{,}50$. Nhãn dùng cho việc lập bộ đánh giá và tính điểm. Truy vấn lấy thứ hạng trực tiếp từ đặc trưng pixel.
+
+\subsection{Mô hình mặc định DINOv2-Base}
+DINOv2 được học tự giám sát và cung cấp đặc trưng cả ở mức ảnh và mức mảnh ảnh (patch) \cite{dinov2}. ViT-B/14 nhận RGB $224\times224$ và chia thành lưới $16\times16$ gồm các patch $14\times14$. Ảnh được đổi kích thước giữ tỉ lệ, đệm đen rồi chuẩn hóa theo ImageNet. Việc đệm giữ được nội dung sát rìa. Pha suy luận dùng mô hình ONNX float32 và trọng số cố định.
+
+Gọi $c\in\mathbb R^{768}$ là CLS cuối, $t_i\in\mathbb R^{768}$ là token patch và $V$ là tập patch có tâm nằm trong vùng ảnh đã đổi kích thước. Đặc trưng cuối là
+\[
+p=\frac{1}{|V|}\sum_{i\in V}t_i,\qquad
+z=\left[\sqrt{0{,}65}\,\normL(c),\ \sqrt{0{,}35}\,\normL(p)\right]\in\mathbb R^{1536},
+\]
+với $\normL(v)=v/\|v\|_2$. CLS biểu diễn toàn cảnh. Vector $p$ tổng hợp tín hiệu vùng và giảm ảnh hưởng trực tiếp của token lấy tâm từ viền đen. Toàn bộ tensor vẫn đi qua ViT, nên self-attention trước bước gộp có thể truyền ảnh hưởng của vùng đệm đến các token khác.
+
+\subsection{Lập chỉ mục và truy vấn}
+Tính trước một vector chuẩn hóa cho mỗi ảnh kho. Lưu ma trận float32 và danh sách ID trong chỉ mục NumPy. Khi nhận ảnh truy vấn, dùng cùng bộ mã hóa tạo $z_q$, tính tích vô hướng $z_q^\top z_g$ với mọi ảnh kho và chọn $K$ điểm lớn nhất. Với vector đã chuẩn hóa, tích vô hướng là cosine và tương đương tổng điểm từ hai nhánh với trọng số 0,65 và 0,35. Tìm chính xác qua tích ma trận có chi phí $O(Nd)$ cho kho $N$ ảnh và vector $d$ chiều.
+
+\clearpage
+\subsection{Thiết kế thực nghiệm}
+Tất cả cấu hình dùng chung kho, truy vấn và tiêu chí liên quan. Hoán vị 96 truy vấn bằng bộ sinh số ngẫu nhiên NumPy với seed 2026, lấy 48 ảnh đầu để chọn cấu hình và 48 ảnh sau để kiểm tra giữ lại. DINOv2-Small gốc dùng ViT-S/14 và gộp tất cả patch, kể cả vùng đệm. Các biến thể được đối chiếu như sau.
+
+\begin{tabularx}{\linewidth}{|p{5.05cm}|Y|}
+\hline
+\rowcolor{black!8}\textbf{Cấu hình} & \textbf{Cách trích đặc trưng hoặc xếp hạng}\\ \hline
+DINOv2-Small & Ghép CLS và trung bình mọi patch với trọng số cosine 0,65/0,35. Vector ghép 768 chiều.\\ \hline
+DINOv2-Small + xếp hạng lại & Dựng đồ thị 5 láng giềng cho từng ảnh kho. Phát tán điểm từ top 10 của truy vấn rồi kết hợp đồng đều với điểm cosine ban đầu sau chuẩn hóa z-score theo truy vấn.\\ \hline
+DINOv2-Base + mọi patch & Đối chứng cho tác động của mặt nạ vùng đệm. Giữ nguyên mô hình Base, trọng số và phép so khớp.\\ \hline
+DINOv2-Base + bỏ patch đệm đen & Chỉ gộp các patch có tâm nằm trong vùng ảnh thật. Xếp hạng trực tiếp bằng cosine.\\ \hline
+\end{tabularx}
+
+\vspace{0.25cm}
+\textbf{Xếp hạng lại.} Trọng số cạnh và điểm nguồn lấy phần dương của cosine lũy thừa ba. Đồ thị lấy trọng số lớn hơn ở hai chiều và chuẩn hóa theo hàng thành $W$. Với $s$ là vector điểm nguồn từ top 10, bắt đầu $r^{(0)}=s$ và lặp 10 bước $r^{(t+1)}=0{,}35s+0{,}65r^{(t)}W$. Lấy trung bình hai z-score của cosine và điểm lan truyền. Số láng giềng và tỷ trọng được chọn trên nhóm phát triển.
+
+\subsection{Chỉ số đánh giá}
+Với $y_r$ là chỉ báo đúng tại hạng $r$ và $R_q$ là tổng số ảnh đúng của truy vấn trong kho,
+\[
+ \mathrm{P}@K=\frac{1}{K}\sum_{r=1}^{K}y_r,\qquad
+ \mathrm{AP}@K=\frac{\sum_{r=1}^{K}(\mathrm{P}@r)y_r}{\min(K,R_q)}.
+\]
+mAP@K là trung bình AP@K trên tập truy vấn. nDCG@K dùng mức liên quan liên tục $J$ và chiết khấu $1/\log_2(r+1)$, chia cho điểm của thứ tự lý tưởng theo $J$. Precision đo tỷ lệ ảnh đúng ở các vị trí trả về, mAP thưởng các ảnh đúng ở đầu danh sách, còn nDCG phản ánh cả mức chồng lấn một phần.
+
+\clearpage
+\subsection{Kết quả định lượng và lựa chọn mô hình}
+\begin{table}[!ht]
+\centering
+\caption{Precision (\%) trên 96 truy vấn và nhóm 48 truy vấn giữ lại.}
+\label{tab:compare}
+{\small
+\begin{tabularx}{\linewidth}{|Y|r|r|r|r|}
+\hline
+\rowcolor{black!8}\textbf{Cấu hình} & \textbf{P@1} & \textbf{P@5} & \textbf{P@10} & \textbf{P@5 giữ lại}\\ \hline
+DINOv2-Small & 50,00 & 42,92 & 33,96 & 44,58\\ \hline
+DINOv2-Small + xếp hạng lại & 46,88 & 43,96 & 34,79 & 45,83\\ \hline
+DINOv2-Base + mọi patch & 56,25 & 47,29 & 38,96 & 47,50\\ \hline
+\rowcolor{black!6}\textbf{DINOv2-Base + bỏ patch đệm đen} & \textbf{57,29} & \textbf{47,92} & \textbf{39,38} & \textbf{48,33}\\ \hline
+\end{tabularx}}
+\end{table}
+
+Xếp hạng lại cải thiện P@5 của Small từ 44,58\% lên 45,83\% trên tập giữ lại, nhưng P@1 trên 96 ảnh giảm từ 50,00\% xuống 46,88\%. Việc lan truyền điểm có thể đưa thêm ảnh cùng nhóm vào top 5 và khuếch đại sai lệch khi các láng giềng đầu tiên không đúng.
+
+Base với mặt nạ patch đạt P@5 cao nhất trong bảng ở cả hai tập. Trên nhóm giữ lại, mức tăng là 3,75 điểm phần trăm so với Small. Khoảng bootstrap 95\% theo cặp truy vấn, với 10.000 mẫu lặp, là $[-1{,}25;\ 9{,}17]$ điểm phần trăm. Khoảng này chứa 0. Riêng mặt nạ patch tăng P@5 giữ lại từ 47,50\% lên 48,33\% so với Base gộp toàn bộ patch.
+
+\begin{table}[!ht]
+\centering
+\caption{Kết quả DINOv2-Base với mặt nạ patch trên 96 truy vấn.}
+\begin{tabular}{|c|r|r|r|}
+\hline
+\rowcolor{black!8}\textbf{$K$} & \textbf{Precision@K} & \textbf{mAP@K} & \textbf{nDCG@K}\\ \hline
+1 & 57,29\% & 57,29\% & 67,24\%\\ \hline
+5 & 47,92\% & 46,16\% & 69,40\%\\ \hline
+10 & 39,38\% & 43,83\% & 71,24\%\\ \hline
+\end{tabular}
+\end{table}
+
+Base xếp ảnh đúng đầu tiên ở 55/96 truy vấn. Precision ngẫu nhiên kỳ vọng trên cùng phân hoạch là 2,31\%. Khi $K$ tăng, một số truy vấn có ít ảnh đúng hơn $K$ ngay trong kho, làm giảm Precision tối đa có thể đạt. nDCG có thể tăng vì thước đo tính mức trùng nhãn liên tục, kể cả ở các ảnh nằm dưới ngưỡng đúng nhị phân.
+
+\clearpage
+\subsection{Phân tích kết quả truy vấn}
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=.96\linewidth]{best_k10.png}
+\caption{Truy vấn 000000051976. Cả 10 ảnh đầu đạt tiêu chí người và ván lướt sóng.}
+\end{figure}
+
+Ví dụ lướt sóng có 14 ảnh liên quan trong kho. Các kết quả khác nhau về góc nhìn và hình dạng sóng nhưng chia sẻ cả hai nhãn. Màu viền xanh biểu thị kết quả đạt ngưỡng.
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=.96\linewidth]{worst_k10.png}
+\caption{Truy vấn 000000377239. Cả 10 ảnh đầu không đạt tiêu chí, dù kho có 6 ảnh liên quan.}
+\end{figure}
+
+Truy vấn 000000377239 chứa người, ô, túi xách và chai. Các ảnh trả về có thể giống về bối cảnh hoặc một phần vật thể, nhưng thiếu mức trùng cần thiết của tổ hợp. Vector toàn ảnh và trung bình patch có thể làm đặc trưng của vật thể lớn hoặc bối cảnh lấn át đối tượng nhỏ.
+
+Tiêu chí Jaccard chỉ dùng tập loại vật thể. Hai ảnh đạt ngưỡng có thể khác số lượng, vị trí hoặc quan hệ giữa các đối tượng. Kho nhỏ và điều kiện mỗi truy vấn có ít nhất hai đáp án cũng thiên về những tổ hợp xuất hiện đủ phổ biến. Kết quả định lượng mô tả đúng phân hoạch này.
+
+\clearpage
+\section{Kết luận}
+Bài 1.2 xây dựng quy trình tiền xử lý ảnh xám độc lập với bộ đếm, xử lý nhiễu xung, sọc tuần hoàn và nền sáng không đều. Việc kiểm tra IoU trước và sau Otsu trên bố cục mới xác nhận ảnh tiền xử lý hỗ trợ phân đoạn trong ba ca có sọc. Thử nghiệm GinJinn2 xác định giới hạn của toàn chuỗi khi nền và kích thước hạt thay đổi mạnh.
+
+Bài 2.8 hoàn thành hệ thống truy vấn ảnh--ảnh gồm trích đặc trưng, lưu chỉ mục, chọn top $K$ và đánh giá đa nhãn. DINOv2-Base với mặt nạ ở bước gộp patch được chọn mặc định vì đạt 47,92\% P@5 trên 96 truy vấn và 48,33\% trên nhóm giữ lại. Mô hình vẫn có thể bỏ sót các vật thể nhỏ trong tổ hợp nhãn.
+
+\subsection{Tái lập kết quả}
+Sau khi cài các gói trong \texttt{requirements.txt} của từng bài, chạy từ thư mục gốc của dự án:
+\begin{verbatim}
+python Topic_1/preprocess.py Topic_1/data processed
+python Topic_1/evaluate.py
+python Topic_2/cbir.py evaluate
+python Topic_2/cbir.py query 000000051976.jpg -k 10
+\end{verbatim}
+\texttt{Topic\_1/results/} lưu số đếm và kiểm tra trên dữ liệu tổng hợp. Các lệnh Bài 2 ở trên chạy cấu hình mặc định DINOv2-Base và lưu kết quả trong \texttt{Topic\_2/results/dinov2-base/}.
+
+\textbf{Tái lập thực nghiệm Bài 2.8.} Mở \texttt{Topic\_2/deep\_cbir.ipynb} và chọn \emph{Run All} để chạy các ô theo thứ tự. Mục~12 của notebook trực tiếp tái lập bốn cấu hình trong Bảng~\ref{tab:compare}, gồm Small gốc, Small xếp hạng lại, Base gộp mọi patch và Base bỏ patch đệm. Notebook tính Precision ở $K=1,5,10$ trên 96 truy vấn, Precision@5 trên 48 truy vấn giữ lại và khoảng bootstrap 95\% cho các chênh lệch Precision@5.
+
+\begin{thebibliography}{9}
+\addcontentsline{toc}{section}{TÀI LIỆU THAM KHẢO}
+\bibitem{otsu} N. Otsu. \emph{A Threshold Selection Method from Gray-Level Histograms}. IEEE Transactions on Systems, Man, and Cybernetics, 9(1), 62--66, 1979. \href{https://doi.org/10.1109/TSMC.1979.4310076}{DOI: 10.1109/TSMC.1979.4310076}.
+\bibitem{ginjinn} U. Lautenschlager, T. Ott và S. Rosbakh. \emph{GinJinn2 -- seeds dataset}, phiên bản 1. Botanic Garden and Botanical Museum Berlin, 2021. \href{https://doi.org/10.34656/k53b-9c27.1}{DOI: 10.34656/k53b-9c27.1}.
+\bibitem{coco} T.-Y. Lin và cộng sự. \emph{Microsoft COCO: Common Objects in Context}. ECCV, 2014. \href{https://arxiv.org/abs/1405.0312}{arXiv:1405.0312}. \href{https://cocodataset.org/#download}{Dữ liệu COCO 2017}.
+\bibitem{dinov2} M. Oquab và cộng sự. \emph{DINOv2: Learning Robust Visual Features without Supervision}. TMLR, 2024. \href{https://arxiv.org/abs/2304.07193}{arXiv:2304.07193}.
+\end{thebibliography}
+\end{document}
