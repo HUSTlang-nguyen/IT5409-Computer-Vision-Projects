@@ -7,12 +7,8 @@ from pathlib import Path
 import cv2 as cv
 import numpy as np
 
-MEDIAN_SIZE = 3
-COLUMN_PERCENTILE = 35
-COLUMN_SIGMA = 2
-BACKGROUND_SIZE = 29
-PEAK_SIZE = 25
-CONTRAST_SIGMA = 12.5
+from preprocess import Foreground, Preprocessing, decode, ellipse, preprocess
+
 BORDER_AREA = 30
 INTERIOR_AREA = 115
 MERGE_AREA = 740
@@ -21,11 +17,7 @@ CORE_AREA = 16
 
 
 @dataclass
-class Detection:
-    gray: np.ndarray
-    denoised: np.ndarray
-    corrected: np.ndarray
-    contrast: np.ndarray
+class Segmentation:
     binary: np.ndarray
     labels: np.ndarray
     centers: np.ndarray
@@ -37,15 +29,10 @@ class Detection:
         return len(self.centers)
 
 
-def decode(content: bytes) -> np.ndarray:
-    image = cv.imdecode(np.frombuffer(content, dtype=np.uint8), cv.IMREAD_COLOR)
-    if image is None:
-        raise ValueError("Could not decode the image.")
-    return cv.cvtColor(image, cv.COLOR_BGR2GRAY)
-
-
-def ellipse(size: int) -> np.ndarray:
-    return cv.getStructuringElement(cv.MORPH_ELLIPSE, (size, size))
+@dataclass
+class Detection(Segmentation):
+    gray: np.ndarray
+    preparation: Preprocessing
 
 
 def split_component(component: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -78,21 +65,13 @@ def split_component(component: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return split_labels, centers[kept]
 
 
-def detect(gray: np.ndarray) -> Detection:
-    denoised = cv.medianBlur(gray, MEDIAN_SIZE)
-    column_profile = np.percentile(denoised, COLUMN_PERCENTILE, axis=0).astype(np.float32)
-    column_profile = cv.GaussianBlur(column_profile[None, :], (0, 1), COLUMN_SIGMA)
-    corrected = denoised.astype(np.float32) - column_profile
-    background = cv.morphologyEx(corrected, cv.MORPH_OPEN, ellipse(BACKGROUND_SIZE))
-    bright_objects = corrected - background
-    local_peak = cv.dilate(bright_objects, ellipse(PEAK_SIZE))
-    scale = cv.GaussianBlur(local_peak, (0, 0), CONTRAST_SIGMA)
-    contrast = np.uint8(np.clip(bright_objects / np.maximum(scale, 4), 0, 1) * 255)
+def segment(contrast: np.ndarray) -> Segmentation:
+    """Segment and count grains in an already preprocessed image."""
     threshold, binary = cv.threshold(contrast, 0, 255, cv.THRESH_BINARY | cv.THRESH_OTSU)
     mask = cv.morphologyEx(binary, cv.MORPH_OPEN, ellipse(3))
     _, components, stats, centroids = cv.connectedComponentsWithStats(mask, connectivity=8)
 
-    height, width = gray.shape
+    height, width = contrast.shape
     labels = np.zeros_like(components)
     centers = []
     candidate_count = 0
@@ -116,8 +95,14 @@ def detect(gray: np.ndarray) -> Detection:
         labels[region] += np.where(instances, instance_labels, 0)
         centers.extend(points)
 
-    return Detection(gray, denoised, corrected, contrast, binary, labels,
-                     np.array(centers).reshape(-1, 2), int(threshold), candidate_count)
+    return Segmentation(binary, labels, np.asarray(centers).reshape(-1, 2), int(threshold), candidate_count)
+
+
+def detect(gray: np.ndarray, *, foreground: Foreground = "bright") -> Detection:
+    preparation = preprocess(gray, foreground=foreground)
+    result = segment(preparation.enhanced)
+    return Detection(result.binary, result.labels, result.centers, result.threshold,
+                     result.candidate_count, gray, preparation)
 
 
 def main() -> None:

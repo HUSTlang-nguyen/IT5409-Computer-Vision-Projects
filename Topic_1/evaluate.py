@@ -6,7 +6,8 @@ from pathlib import Path
 import cv2 as cv
 import numpy as np
 
-from count_rice import Detection, decode, detect
+from count_rice import Detection, detect
+from preprocess import decode
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
@@ -51,12 +52,13 @@ def comparison(
 
 
 def save_stages(result: Detection, overlay: np.ndarray, destination: Path) -> None:
-    corrected = cv.normalize(result.corrected, None, 0, 255, cv.NORM_MINMAX, cv.CV_8U)
+    prep = result.preparation
+    corrected = cv.normalize(prep.corrected, None, 0, 255, cv.NORM_MINMAX, cv.CV_8U)
     tiles = (
         ("01  Grayscale", result.gray),
-        ("02  Median 3 x 3", result.denoised),
-        ("03  Column background removed", corrected),
-        ("04  Locally normalized contrast", result.contrast),
+        ("02  Median 3 x 3", prep.denoised),
+        ("03  After periodic background check", corrected),
+        ("04  Foreground contrast", prep.enhanced),
         (f"05  Otsu mask (T = {result.threshold})", result.binary),
         (f"06  Labeled grains (N = {result.count})", overlay),
     )
@@ -71,6 +73,58 @@ def save_stages(result: Detection, overlay: np.ndarray, destination: Path) -> No
         cv.putText(canvas, label, (x + 10, y + 378), cv.FONT_HERSHEY_SIMPLEX, 0.53,
                    (237, 238, 240), 1, cv.LINE_AA)
     destination.write_bytes(cv.imencode(".png", canvas)[1].tobytes())
+
+
+def synthetic_scenes():
+    """Create independent layouts and exact masks for controlled noise checks."""
+    cases = (
+        ("clean", (384, 512), None, False),
+        ("horizontal", (440, 594), 90, False),
+        ("diagonal_mixed", (512, 704), 33, True),
+        ("reverse_diagonal_mixed", (672, 500), -42, True),
+    )
+    for index, (name, (height, width), angle, mixed) in enumerate(cases):
+        rng = np.random.default_rng(1202 + index)
+        side = min(height, width)
+        target = np.zeros((height, width), dtype=np.uint8)
+        centers = []
+        for y in np.linspace(0.14, 0.86, 5) * height:
+            for x in np.linspace(0.12, 0.88, 6) * width:
+                center = tuple(np.rint([x, y] + rng.uniform(-0.026, 0.026, 2) * side).astype(int))
+                major = round(rng.uniform(0.027, 0.044) * side)
+                minor = round(rng.uniform(0.013, 0.018) * side)
+                cv.ellipse(target, center, (major, minor), float(rng.uniform(0, 180)), 0, 360, 1, -1)
+                centers.append(center)
+
+        yy, xx = np.ogrid[:height, :width]
+        image = 92 + 70 * target + (14 * xx / width - 14 * yy / height)
+        if angle is not None:
+            theta = np.deg2rad(angle)
+            projection = (np.cos(theta) * xx + np.sin(theta) * yy) / side
+            image += 44 * np.sin(2 * np.pi * (8.3 * projection + 0.22))
+        if mixed:
+            image += rng.normal(0, 4, image.shape)
+            impulse = rng.random(image.shape)
+            image[impulse < 0.025] = 0
+            image[impulse > 0.975] = 255
+        yield name, np.uint8(np.clip(image, 0, 255)), target.astype(bool), np.array(centers)
+
+
+def mask_iou(mask: np.ndarray, target: np.ndarray) -> float:
+    foreground = mask != 0
+    return np.count_nonzero(foreground & target) / np.count_nonzero(foreground | target)
+
+
+def evaluate_synthetic() -> list[tuple]:
+    rows = []
+    for name, image, target, centers in synthetic_scenes():
+        _, raw = cv.threshold(image, 0, 255, cv.THRESH_BINARY | cv.THRESH_OTSU)
+        result = detect(image)
+        matched, _ = match(centers, result.centers)
+        rows.append((name, len(centers), result.count, len(matched),
+                     f"{mask_iou(raw, target):.4f}", f"{mask_iou(result.binary, target):.4f}",
+                     result.preparation.frequency is not None))
+    return rows
 
 
 def main() -> None:
@@ -95,6 +149,12 @@ def main() -> None:
                              result.threshold, len(found_pred), extra, missed))
             save_stages(result, comparison(result, reference, found_ref, found_pred), RESULTS / f"{name}.png")
             print(f"{name:12} {result.count:3}/{len(reference)}   extra={extra} missed={missed}")
+
+    with (RESULTS / "synthetic_counts.csv").open("w", newline="", encoding="utf-8") as output:
+        writer = csv.writer(output)
+        writer.writerow(("scenario", "reference", "count", "matched", "raw_otsu_iou",
+                         "preprocessed_otsu_iou", "periodic_component_detected"))
+        writer.writerows(evaluate_synthetic())
 
 
 if __name__ == "__main__":

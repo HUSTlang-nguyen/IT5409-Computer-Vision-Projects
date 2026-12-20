@@ -46,6 +46,7 @@ def select_sample(annotations: dict) -> list[tuple[str, int, str, int]]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dataset", type=Path, help="Folder containing images/ and annotations.json")
+    parser.add_argument("--foreground", choices=("bright", "dark"), default="dark")
     args = parser.parse_args()
 
     try:
@@ -56,7 +57,7 @@ def main() -> None:
             image = (images / filename).resolve()
             if not image.is_relative_to(images):
                 raise ValueError(f"Image is outside the images folder: {filename}")
-            count = detect(decode(image.read_bytes())).count
+            count = detect(decode(image.read_bytes()), foreground=args.foreground).count
             rows.append((group, image_id, filename, reference, count, abs(count - reference)))
 
         RESULTS.parent.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,5 @@
+scenario,reference,count,matched,raw_otsu_iou,preprocessed_otsu_iou,periodic_component_detected
+clean,30,30,30,1.0000,0.9961,False
+horizontal,30,30,30,0.0808,0.9955,True
+diagonal_mixed,30,30,30,0.0873,0.8096,True
+reverse_diagonal_mixed,30,30,30,0.0856,0.7662,True
