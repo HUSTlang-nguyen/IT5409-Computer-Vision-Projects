@@ -1,4 +1,4 @@
-"""Search multi-object COCO images using DINOv2-S/14 embeddings."""
+"""Search multi-object COCO images using DINOv2 embeddings."""
 
 import argparse
 import csv
@@ -20,8 +20,13 @@ RESULTS = ROOT / "results"
 MODEL_URL = "https://huggingface.co/Xenova/dinov2-small/resolve/c2bb04a/onnx/model.onnx?download=true"
 MODEL_SHA256 = "83141175ec78b4ff9a2bb58a4c7c264ba0054d1c2e122e5a8114b79a8d4179ea"
 INDEX_VERSION = f"{MODEL_SHA256}:cls-avgpatch-rgb224-v1"
+BASE_MODEL_NAME = "dinov2-base"
+BASE_MODEL_URL = "https://huggingface.co/Xenova/dinov2-base/resolve/d5c6f95/onnx/model.onnx?download=true"
+BASE_MODEL_SHA256 = "de9c675d214f0171285f90f1d1d7716bce1c5e280e93826d071d57f7b9314d98"
+SMALL_MODEL_NAME = "dinov2-small"
 K_VALUES = (1, 5, 10)
 IMAGE_SIZE = 224
+PATCH_SIZE = 14
 EMBEDDING_SIZE = 768
 BATCH_SIZE = 8
 CLS_WEIGHT = 0.65
@@ -55,11 +60,15 @@ def read_image(sample: Sample) -> np.ndarray:
     return decode(image_path(sample).read_bytes())
 
 
-def preprocess(image: np.ndarray) -> np.ndarray:
+def resized_dimensions(image: np.ndarray) -> tuple[int, int]:
     height, width = image.shape[:2]
     scale = IMAGE_SIZE / max(height, width)
-    width, height = max(1, round(width * scale)), max(1, round(height * scale))
-    interpolation = cv.INTER_AREA if scale < 1 else cv.INTER_CUBIC
+    return max(1, round(width * scale)), max(1, round(height * scale))
+
+
+def preprocess(image: np.ndarray) -> np.ndarray:
+    width, height = resized_dimensions(image)
+    interpolation = cv.INTER_AREA if max(image.shape[:2]) > IMAGE_SIZE else cv.INTER_CUBIC
     resized = cv.resize(image, (width, height), interpolation=interpolation)
     canvas = np.zeros((IMAGE_SIZE, IMAGE_SIZE, 3), dtype=np.uint8)
     x, y = (IMAGE_SIZE - width) // 2, (IMAGE_SIZE - height) // 2
@@ -68,13 +77,44 @@ def preprocess(image: np.ndarray) -> np.ndarray:
     return normalized.transpose(2, 0, 1)
 
 
+def content_patch_mask(image: np.ndarray) -> np.ndarray:
+    width, height = resized_dimensions(image)
+    x, y = (IMAGE_SIZE - width) // 2, (IMAGE_SIZE - height) // 2
+    centers = np.arange(PATCH_SIZE // 2, IMAGE_SIZE, PATCH_SIZE)
+    columns = (centers >= x) & (centers < x + width)
+    rows = (centers >= y) & (centers < y + height)
+    # Very thin images can fall between adjacent patch centers.
+    if not columns.any():
+        columns[(x + width // 2) // PATCH_SIZE] = True
+    if not rows.any():
+        rows[(y + height // 2) // PATCH_SIZE] = True
+    return (rows[:, None] & columns).ravel()
+
+
 class DinoEncoder:
-    def __init__(self) -> None:
+    def __init__(self, model: str = BASE_MODEL_NAME) -> None:
+        if model == SMALL_MODEL_NAME:
+            model_path, url, checksum = MODEL, MODEL_URL, MODEL_SHA256
+            self.index = INDEX
+            self.embedding_size = EMBEDDING_SIZE
+            self.index_version = INDEX_VERSION
+            self.method = "dinov2_small_cls_patch"
+            self.results_dir = RESULTS
+        elif model == BASE_MODEL_NAME:
+            model_path, url, checksum = MODEL.with_name("dinov2-base.onnx"), BASE_MODEL_URL, BASE_MODEL_SHA256
+            self.index = INDEX.with_name("index-dinov2-base.npz")
+            self.embedding_size = 1536
+            self.index_version = f"{checksum}:cls-validpatch-rgb224-v1"
+            self.method = "dinov2_base_cls_valid_patch"
+            self.results_dir = RESULTS / BASE_MODEL_NAME
+        else:
+            raise ValueError(f"Unknown model: {model}")
+        self.mask_padding = model == BASE_MODEL_NAME
         options = ort.SessionOptions()
         options.intra_op_num_threads = 4
         options.inter_op_num_threads = 1
         self.session = ort.InferenceSession(
-            str(download(MODEL, MODEL_URL, MODEL_SHA256)),
+            str(download(model_path, url, checksum)),
             sess_options=options,
             providers=["CPUExecutionProvider"],
         )
@@ -82,7 +122,14 @@ class DinoEncoder:
     def encode(self, images: list[np.ndarray]) -> np.ndarray:
         batch = np.ascontiguousarray(np.stack([preprocess(image) for image in images]))
         tokens = self.session.run(["last_hidden_state"], {"pixel_values": batch})[0]
-        cls, patches = tokens[:, 0, :], tokens[:, 1:, :].mean(axis=1)
+        cls = tokens[:, 0, :]
+        patch_tokens = tokens[:, 1:, :]
+        if self.mask_padding:
+            mask = np.stack([content_patch_mask(image) for image in images])
+            patches = np.sum(patch_tokens * mask[..., None], axis=1) / mask.sum(axis=1, keepdims=True)
+            patches = patches.astype(np.float32)
+        else:
+            patches = patch_tokens.mean(axis=1)
         cls /= np.maximum(np.linalg.norm(cls, axis=1, keepdims=True), 1e-12)
         patches /= np.maximum(np.linalg.norm(patches, axis=1, keepdims=True), 1e-12)
         return np.concatenate((np.float32(CLS_WEIGHT ** 0.5) * cls,
@@ -91,31 +138,31 @@ class DinoEncoder:
 
 def build_index(gallery: list[Sample], encoder: DinoEncoder) -> np.ndarray:
     prepare_images(gallery)
-    features = np.empty((len(gallery), EMBEDDING_SIZE), dtype=np.float32)
-    print(f"Extracting DINOv2 embeddings for {len(gallery)} gallery images...", flush=True)
+    features = np.empty((len(gallery), encoder.embedding_size), dtype=np.float32)
+    print(f"Extracting {encoder.method} embeddings for {len(gallery)} gallery images...", flush=True)
     for start in range(0, len(gallery), BATCH_SIZE):
         items = gallery[start:start + BATCH_SIZE]
         features[start:start + len(items)] = encoder.encode([read_image(sample) for sample in items])
-    INDEX.parent.mkdir(parents=True, exist_ok=True)
-    partial = INDEX.with_suffix(".part.npz")
+    encoder.index.parent.mkdir(parents=True, exist_ok=True)
+    partial = encoder.index.with_suffix(".part.npz")
     np.savez_compressed(
         partial,
         ids=np.array([sample.image_id for sample in gallery]),
         features=features,
-        version=np.array(INDEX_VERSION),
+        version=np.array(encoder.index_version),
     )
-    partial.replace(INDEX)
+    partial.replace(encoder.index)
     return features
 
 
 def gallery_features(gallery: list[Sample], encoder: DinoEncoder) -> np.ndarray:
     try:
-        with np.load(INDEX, allow_pickle=False) as index:
+        with np.load(encoder.index, allow_pickle=False) as index:
             features = index["features"]
             if (
-                index["version"].item() == INDEX_VERSION
+                index["version"].item() == encoder.index_version
                 and np.array_equal(index["ids"], [sample.image_id for sample in gallery])
-                and features.shape == (len(gallery), EMBEDDING_SIZE)
+                and features.shape == (len(gallery), encoder.embedding_size)
                 and features.dtype == np.float32
             ):
                 return features
@@ -177,8 +224,9 @@ def evaluate(
     engine.rank(encoder.encode([warmup])[0], max_k)
     print(f"Evaluating {len(queries)} held-out images...", flush=True)
 
-    RESULTS.mkdir(parents=True, exist_ok=True)
-    with (RESULTS / "per_query.csv").open("w", newline="", encoding="utf-8") as detail:
+    results_dir = encoder.results_dir
+    results_dir.mkdir(parents=True, exist_ok=True)
+    with (results_dir / "per_query.csv").open("w", newline="", encoding="utf-8") as detail:
         writer = csv.writer(detail)
         writer.writerow(("query", "k", "relevant", "relevant_in_gallery", "precision", "ap",
                          "ndcg", "feature_ms", "search_ms"))
@@ -212,13 +260,13 @@ def evaluate(
 
     feature_ms, search_ms = np.mean(timings, axis=0)
     total_ms = np.sum(timings, axis=1)
-    with (RESULTS / "metrics.csv").open("w", newline="", encoding="utf-8") as output:
+    with (results_dir / "metrics.csv").open("w", newline="", encoding="utf-8") as output:
         writer = csv.writer(output)
         writer.writerow(("method", "k", "queries", "precision", "map", "ndcg", "feature_ms_mean",
                          "search_ms_mean", "total_ms_mean", "total_ms_p95"))
         for k, scores in results.items():
             precision, mean_ap, ndcg = np.mean(scores, axis=0)
-            writer.writerow(("dinov2_small_cls_patch", k, len(queries), precision, mean_ap, ndcg,
+            writer.writerow((encoder.method, k, len(queries), precision, mean_ap, ndcg,
                              feature_ms, search_ms, np.mean(total_ms), np.percentile(total_ms, 95)))
             print(f"K={k:2}: P@K={precision:.2%}, mAP@K={mean_ap:.2%}, nDCG@K={ndcg:.2%}")
     print(f"Mean: {np.mean(total_ms):.3f} ms/query | p95: {np.percentile(total_ms, 95):.3f} ms")
@@ -227,7 +275,7 @@ def evaluate(
     worst = min(examples, key=lambda item: item[0])
     for example, (hits, query, indices) in (("best", best), ("worst", worst)):
         preview(read_image(query), [gallery[i] for i in indices],
-                RESULTS / f"{example}_k{max_k}.png", query)
+                results_dir / f"{example}_k{max_k}.png", query)
         print(f"{example}: {query.filename}, {hits}/{max_k}")
 
 
@@ -271,6 +319,7 @@ def label_text(sample: Sample) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model", choices=(BASE_MODEL_NAME, SMALL_MODEL_NAME), default=BASE_MODEL_NAME)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("build", help="Download the dataset and build the gallery index")
     commands.add_parser("evaluate", help="Measure precision and query time at K = 1, 5, 10")
@@ -281,7 +330,7 @@ def main() -> None:
     cv.setNumThreads(1)
     try:
         gallery, queries = split()
-        encoder = DinoEncoder()
+        encoder = DinoEncoder(args.model)
         if args.command == "build":
             build_index(gallery, encoder)
             print(f"{len(gallery)} gallery images, {len(queries)} query images")
