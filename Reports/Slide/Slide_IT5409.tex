@@ -114,36 +114,20 @@ Mốc 100 tâm ước lượng. Ghép dự đoán với tâm tham chiếu trong 
 \end{columns}
 \end{frame}
 
-\begin{frame}{Bài 1.2 · Bố cục mới và ảnh hiển vi}
-\begin{columns}[T,onlytextwidth]
-\begin{column}{0.56\textwidth}
+\begin{frame}{Bài 1.2 · Kiểm chứng trên bố cục tổng hợp}
+\centering
 \textbf{Bốn ảnh tổng hợp có mặt nạ thật}\\[6pt]
-\small
-\renewcommand{\arraystretch}{1.27}
-\begin{tabularx}{\linewidth}{@{}Yrr@{}}
+\renewcommand{\arraystretch}{1.33}
+\begin{tabularx}{0.82\linewidth}{@{}Yrrr@{}}
 \toprule
-\textbf{Ca} & \textbf{IoU trước} & \textbf{IoU sau}\\ \midrule
-Sạch & 100,00\% & 99,61\%\\
-Sọc ngang & 8,08\% & 99,55\%\\
-Sọc chéo và nhiễu hỗn hợp & 8,73\% & 80,96\%\\
-Sọc chéo ngược và nhiễu hỗn hợp & 8,56\% & 76,62\%\\ \bottomrule
+\textbf{Ca} & \textbf{IoU trước} & \textbf{IoU sau} & \textbf{Ghép đúng}\\ \midrule
+Sạch & 100,00\% & 99,61\% & 30/30\\
+Sọc ngang & 8,08\% & 99,55\% & 30/30\\
+Sọc chéo và nhiễu hỗn hợp & 8,73\% & 80,96\% & 30/30\\
+Sọc chéo ngược và nhiễu hỗn hợp & 8,56\% & 76,62\% & 30/30\\ \bottomrule
 \end{tabularx}
-\vspace{0.25cm}
-
-Cùng một Otsu trước và sau tiền xử lý. Bộ đếm ghép đúng 30/30 hạt ở từng ca.
-\end{column}
-\begin{column}{0.41\textwidth}
-\begin{block}{24 ảnh GinJinn2 Seeds}
-{\small
-\begin{itemize}
-\item Tham chiếu 8--52 hạt/ảnh.
-\item Cực tính tối dự đoán 259--744 hạt/ảnh. MAE 410,42.
-\item Cực tính sáng cho MAE 591,92.
-\end{itemize}
-Nền hiển vi và kích thước hạt làm bộ đếm nhận quá nhiều vùng. Giá trị MAE đo toàn chuỗi.}
-\end{block}
-\end{column}
-\end{columns}
+\par\medskip
+\small So sánh mặt nạ Otsu với mặt nạ thật trước và sau tiền xử lý.
 \end{frame}
 
 \section{Bài 2.8. Truy vấn ảnh nhiều vật thể}
@@ -271,7 +255,7 @@ Base với mặt nạ tăng \textbf{3,75 điểm phần trăm} P@5 so với Smal
 
 \begin{frame}{Kết luận}
 \begin{block}{Bài 1.2 · Tiền xử lý dùng chung}
-Tách ảnh đã xử lý khỏi bộ đếm. IoU tăng rõ trên ba ca sọc tự sinh. Phép thử ảnh hiển vi cho thấy ngưỡng hình học và giả định về nền cần được đánh giá khi đổi miền.
+Tách ảnh đã xử lý khỏi bộ đếm. Tiền xử lý cải thiện IoU trên cả ba ca có sọc tự sinh.
 \end{block}
 \vspace{0.35cm}
 \begin{block}{Bài 2.8 · Truy vấn ảnh nhiều vật thể}
@@ -283,7 +267,6 @@ DINOv2-Base bỏ patch đệm đạt P@5 \textbf{47,92\%} trên 96 ảnh và đ�
 \small
 \begin{itemize}
 \item N. Otsu (1979). \href{https://doi.org/10.1109/TSMC.1979.4310076}{A Threshold Selection Method from Gray-Level Histograms}.
-\item U. Lautenschlager và cộng sự (2021). \href{https://doi.org/10.34656/k53b-9c27.1}{GinJinn2 -- seeds dataset, v1}.
 \item T.-Y. Lin và cộng sự (2014). \href{https://arxiv.org/abs/1405.0312}{Microsoft COCO: Common Objects in Context}.
 \item M. Oquab và cộng sự (2024). \href{https://arxiv.org/abs/2304.07193}{DINOv2: Learning Robust Visual Features without Supervision}.
 \end{itemize}

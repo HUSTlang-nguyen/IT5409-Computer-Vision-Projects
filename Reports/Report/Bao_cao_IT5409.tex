@@ -145,7 +145,7 @@ Với vùng trên 740 px$^2$, phép co bằng elip $9\times9$ tìm các lõi có
 \textbf{Đầu ra sử dụng lại.} PNG xám và các ảnh trung gian có thể dùng để khảo sát phổ, đặt ngưỡng hoặc thử bộ phân đoạn khác. Khi đổi miền ảnh, kích thước vật thể, cực tính, nền và thông tin màu quyết định mức phù hợp của quy trình. Các ngưỡng diện tích theo pixel thuộc bộ đếm hạt của Bài 1.2.
 
 \clearpage
-\subsection{Kết quả và khả năng chuyển miền}
+\subsection{Kết quả trên ảnh của đề và ảnh tổng hợp}
 Mốc kiểm tra gồm 100 vị trí ước lượng từ các vùng dương có diện tích ít nhất 20 px$^2$ trên ảnh tối. Ghép một-một các tâm trong bán kính 12 px để phân biệt đếm đúng với trường hợp số đếm trùng nhưng có cả hạt thừa và hạt sót. Trên bốn ảnh cùng bố cục, MAE là 0,50 hạt/ảnh và F1 theo vị trí gộp là 99,0\%.
 
 \begin{center}
@@ -176,8 +176,6 @@ Sọc chéo, nhiễu hỗn hợp & 8,73\% & 80,96\% & 30/30\\ \hline
 Sọc chéo ngược, nhiễu hỗn hợp & 8,56\% & 76,62\% & 30/30\\ \hline
 \end{tabular}
 \end{center}
-
-Trên 24 ảnh hiển vi GinJinn2 Seeds v1 \cite{ginjinn}, lấy 8 ảnh từ mỗi nhóm số lượng với seed 1202, toàn chuỗi cho MAE 410,42 với cực tính tối và 591,92 với cực tính sáng. Với cực tính tối, hệ thống dự đoán 259--744 hạt so với 8--52 hộp tham chiếu mỗi ảnh. Kết quả bác bỏ việc dùng nguyên bộ đếm cho miền này. Vì đánh giá dùng số lượng từ hộp bao thay vì mặt nạ pixel, phép thử này đo toàn chuỗi từ đầu vào đến số đếm.
 
 \clearpage
 \section{Bài 2.8 — Truy vấn ảnh nhiều vật thể}
@@ -286,7 +284,7 @@ Tiêu chí Jaccard chỉ dùng tập loại vật thể. Hai ảnh đạt ngư�
 
 \clearpage
 \section{Kết luận}
-Bài 1.2 xây dựng quy trình tiền xử lý ảnh xám độc lập với bộ đếm, xử lý nhiễu xung, sọc tuần hoàn và nền sáng không đều. Việc kiểm tra IoU trước và sau Otsu trên bố cục mới xác nhận ảnh tiền xử lý hỗ trợ phân đoạn trong ba ca có sọc. Thử nghiệm GinJinn2 xác định giới hạn của toàn chuỗi khi nền và kích thước hạt thay đổi mạnh.
+Bài 1.2 xây dựng quy trình tiền xử lý ảnh xám độc lập với bộ đếm, xử lý nhiễu xung, sọc tuần hoàn và nền sáng không đều. Việc kiểm tra IoU trước và sau Otsu trên bố cục mới xác nhận ảnh tiền xử lý hỗ trợ phân đoạn trong ba ca có sọc.
 
 Bài 2.8 hoàn thành hệ thống truy vấn ảnh--ảnh gồm trích đặc trưng, lưu chỉ mục, chọn top $K$ và đánh giá đa nhãn. DINOv2-Base với mặt nạ ở bước gộp patch được chọn mặc định vì đạt 47,92\% P@5 trên 96 truy vấn và 48,33\% trên nhóm giữ lại. Mô hình vẫn có thể bỏ sót các vật thể nhỏ trong tổ hợp nhãn.
 
@@ -305,7 +303,6 @@ python Topic_2/cbir.py query 000000051976.jpg -k 10
 \begin{thebibliography}{9}
 \addcontentsline{toc}{section}{TÀI LIỆU THAM KHẢO}
 \bibitem{otsu} N. Otsu. \emph{A Threshold Selection Method from Gray-Level Histograms}. IEEE Transactions on Systems, Man, and Cybernetics, 9(1), 62--66, 1979. \href{https://doi.org/10.1109/TSMC.1979.4310076}{DOI: 10.1109/TSMC.1979.4310076}.
-\bibitem{ginjinn} U. Lautenschlager, T. Ott và S. Rosbakh. \emph{GinJinn2 -- seeds dataset}, phiên bản 1. Botanic Garden and Botanical Museum Berlin, 2021. \href{https://doi.org/10.34656/k53b-9c27.1}{DOI: 10.34656/k53b-9c27.1}.
 \bibitem{coco} T.-Y. Lin và cộng sự. \emph{Microsoft COCO: Common Objects in Context}. ECCV, 2014. \href{https://arxiv.org/abs/1405.0312}{arXiv:1405.0312}. \href{https://cocodataset.org/#download}{Dữ liệu COCO 2017}.
 \bibitem{dinov2} M. Oquab và cộng sự. \emph{DINOv2: Learning Robust Visual Features without Supervision}. TMLR, 2024. \href{https://arxiv.org/abs/2304.07193}{arXiv:2304.07193}.
 \end{thebibliography}

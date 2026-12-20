@@ -56,15 +56,8 @@ Bốn bố cục mới có mặt nạ thật. Ba ca nhiễu gồm sọc ngang, s
 | Sọc chéo và nhiễu hỗn hợp | 8,73% | 80,96% | 30/30 |
 | Sọc chéo ngược và nhiễu hỗn hợp | 8,56% | 76,62% | 30/30 |
 
-### Ảnh ngoài miền GinJinn2 Seeds
-
-[GinJinn2 Seeds v1](https://data.bgbm.org/dataset/gfbio/0035/1) cung cấp ảnh hiển vi hạt và hộp bao COCO. Bộ đánh giá chọn cùng 24 ảnh theo số hộp, chia thành ba nhóm và lấy 8 ảnh mỗi nhóm với seed 1202. Toàn bộ tập dùng cực tính tối. Số dự đoán vẫn quá cao, từ 259 đến 744 so với mốc 8–52 hạt/ảnh. MAE là 410,42 hạt/ảnh ở cực tính tối và 591,92 nếu chạy cùng chuỗi với cực tính sáng. Nền kết cấu mạnh và kích thước hạt khác biệt vẫn là giới hạn khi dùng bộ đếm này trên ảnh hiển vi. [CSV GinJinn2](results/ginjinn2_counts.csv)
+## Kiểm thử
 
 ```powershell
-$ginjinnZip = Join-Path $env:TEMP 'gfbio0035.zip'
-$ginjinnData = Join-Path $env:TEMP 'ginjinn2-seeds-v1'
-curl.exe --fail --location --output $ginjinnZip 'https://data.bgbm.org/dataset/gfbio/0035/gfbio0035.zip'
-Expand-Archive -LiteralPath $ginjinnZip -DestinationPath $ginjinnData
-python Topic_1/evaluate_ginjinn2.py $ginjinnData --foreground dark
 python -m unittest discover -s Topic_1 -v
 ```
