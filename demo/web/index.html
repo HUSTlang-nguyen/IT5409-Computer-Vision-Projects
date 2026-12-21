@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172923">
+  <title>Demo IT5409 · Thị giác máy tính</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <a class="brand" href="#dem-gao">
+        <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span><strong>IT5409</strong><small>Thị giác máy tính</small></span>
+      </a>
+      <nav aria-label="Bài thực hành">
+        <a href="#dem-gao" id="nav-rice" aria-current="page">Đếm hạt gạo</a>
+        <a href="#truy-van" id="nav-search">Truy vấn ảnh</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow" id="assignment">Bài 1.2</p>
+      <h1 id="page-title">Tiền xử lý và đếm hạt gạo</h1>
+      <p class="intro-description" id="page-description">Theo dõi ảnh qua các bước lọc nhiễu, phân đoạn và đánh dấu từng hạt bằng OpenCV.</p>
+    </section>
+
+    <div class="workbench">
+      <aside class="card input-panel" aria-labelledby="input-title">
+        <h2 id="input-title">Ảnh đầu vào</h2>
+        <form id="controls">
+          <div class="preview" id="input-preview-box">
+            <img id="input-preview" alt="Ảnh đầu vào" hidden>
+            <span id="preview-placeholder">Chưa có ảnh</span>
+          </div>
+          <p id="input-caption" class="image-caption">Đang tải danh sách ảnh mẫu…</p>
+
+          <label for="sample" id="sample-label">Ảnh mẫu</label>
+          <select id="sample" disabled><option>Đang tải…</option></select>
+          <button type="button" id="open-coco" class="browse-button" hidden>
+            <span>Duyệt ảnh COCO</span><span>480 ảnh <span aria-hidden="true">→</span></span>
+          </button>
+
+          <div class="file-row">
+            <label class="file-label" for="upload">Tải ảnh của bạn</label>
+            <input id="upload" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="upload-hint">
+            <span id="upload-hint">PNG, JPG, WebP · ≤ 12 MiB</span>
+          </div>
+
+          <div id="rice-settings">
+            <label for="foreground">Hạt so với nền</label>
+            <select id="foreground">
+              <option value="bright">Hạt sáng hơn nền</option>
+              <option value="dark">Hạt tối hơn nền</option>
+            </select>
+          </div>
+          <div id="search-settings" class="search-settings" hidden>
+            <div>
+              <label for="model">Mô hình</label>
+              <select id="model">
+                <option value="dinov2-base">DINOv2-Base</option>
+                <option value="dinov2-small">DINOv2-Small</option>
+              </select>
+            </div>
+            <div class="range-field">
+              <label for="top-k">Số kết quả</label>
+              <output id="top-k-value" for="top-k">5</output>
+              <input id="top-k" type="range" min="1" max="20" value="5">
+            </div>
+          </div>
+
+          <button type="submit" id="run" class="run-button" disabled>Chạy đếm hạt <span aria-hidden="true">→</span></button>
+          <p id="status" class="status" role="status" aria-live="polite"></p>
+        </form>
+      </aside>
+
+      <section class="card output-panel" id="output" aria-labelledby="output-title">
+        <div class="panel-heading">
+          <div><p class="eyebrow" id="output-label">Phân đoạn</p><h2 id="output-title">Kết quả xử lý</h2></div>
+          <div class="count-summary" id="result-metric" hidden>
+            <strong id="metric-value"></strong><span id="metric-label"></span>
+          </div>
+        </div>
+        <p class="empty-state" id="empty">Chọn ảnh và chạy để xem kết quả.</p>
+
+        <div id="rice-result" hidden>
+          <div class="stage-list" id="stages" aria-label="Các bước xử lý">
+            <button type="button" data-stage="median" aria-pressed="false">Trung vị</button>
+            <button type="button" data-stage="fft" aria-pressed="false">FFT 2D</button>
+            <button type="button" data-stage="contrast" aria-pressed="false">Tăng tương phản</button>
+            <button type="button" data-stage="mask" aria-pressed="false">Mặt nạ Otsu</button>
+            <button type="button" data-stage="count" aria-pressed="true">Đánh dấu hạt</button>
+          </div>
+          <div class="comparison">
+            <figure><img id="before" alt="Ảnh xám đầu vào"><figcaption>Ảnh đầu vào</figcaption></figure>
+            <figure><img id="after" alt=""><figcaption id="stage-title"></figcaption></figure>
+          </div>
+          <p id="stage-note" class="method-note"></p>
+          <dl class="details">
+            <div><dt>Kích thước</dt><dd id="size-value"></dd></div>
+            <div><dt>Ngưỡng Otsu</dt><dd id="threshold-value"></dd></div>
+            <div><dt>Sọc tuần hoàn</dt><dd id="periodic-value"></dd></div>
+          </dl>
+        </div>
+
+        <div id="search-result" hidden>
+          <div class="search-summary">
+            <p id="query-labels"></p>
+            <p id="search-dimensions"></p>
+          </div>
+          <div class="match-tools">
+            <label class="match-filter" id="filter-label">
+              <input id="only-relevant" type="checkbox"> Chỉ xem ảnh đạt tiêu chí
+            </label>
+            <p id="shown-count" aria-live="polite"></p>
+          </div>
+          <ol id="matches" class="match-grid"></ol>
+          <p id="no-matches" class="filter-empty" hidden>Không có ảnh đạt tiêu chí trong nhóm kết quả này.</p>
+          <p id="search-note" class="method-note"></p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="coco-dialog" class="dialog coco-dialog" aria-labelledby="coco-title">
+    <header class="dialog-heading">
+      <div><p class="eyebrow">COCO 2017</p><h2 id="coco-title">Chọn ảnh truy vấn</h2></div>
+      <form method="dialog"><button class="close-button" aria-label="Đóng kho ảnh">×</button></form>
+    </header>
+    <div class="catalog-controls">
+      <div>
+        <label for="coco-filter">Tìm theo ID hoặc nhãn</label>
+        <input id="coco-filter" type="search" placeholder="Ví dụ person, surfboard" autofocus>
+      </div>
+      <div>
+        <label for="coco-source">Nguồn ảnh</label>
+        <select id="coco-source">
+          <option value="">Tất cả ảnh</option>
+          <option value="query">Tập truy vấn (96)</option>
+          <option value="gallery">Kho ảnh (384)</option>
+        </select>
+      </div>
+    </div>
+    <p id="coco-status" class="catalog-status" role="status"></p>
+    <ul id="coco-images" class="catalog-grid"></ul>
+    <footer class="pager" id="coco-pager" hidden>
+      <button type="button" id="coco-back" class="secondary-button">← Trang trước</button>
+      <span id="coco-page"></span>
+      <button type="button" id="coco-next" class="secondary-button">Trang sau →</button>
+    </footer>
+  </dialog>
+
+  <dialog id="match-dialog" class="dialog match-dialog" aria-labelledby="match-title">
+    <header class="dialog-heading">
+      <div><p class="eyebrow" id="match-rank"></p><h2 id="match-title">Đối chiếu hai ảnh</h2></div>
+      <form method="dialog"><button class="close-button" aria-label="Đóng đối chiếu">×</button></form>
+    </header>
+    <div class="comparison dialog-comparison">
+      <figure><img id="detail-query" alt="Ảnh dùng để truy vấn"><figcaption>Ảnh truy vấn</figcaption></figure>
+      <figure><img id="detail-image" alt="Ảnh tương đồng"><figcaption id="detail-caption"></figcaption></figure>
+    </div>
+    <dl class="details">
+      <div><dt>Cosine</dt><dd id="detail-score"></dd></div>
+      <div id="detail-jaccard-box"><dt>Jaccard</dt><dd id="detail-jaccard"></dd></div>
+      <div id="detail-common-box"><dt>Nhãn chung</dt><dd id="detail-common"></dd></div>
+      <div id="detail-missing-box"><dt>Nhãn truy vấn còn thiếu</dt><dd id="detail-missing"></dd></div>
+    </dl>
+    <button type="button" id="detail-query-again" class="run-button">Dùng ảnh này để truy vấn <span aria-hidden="true">→</span></button>
+  </dialog>
+</body>
+</html>
